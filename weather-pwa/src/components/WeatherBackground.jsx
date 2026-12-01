@@ -129,6 +129,9 @@ export default function WeatherBackground({ current, hourly }) {
     const isFoggy = overrideMode ? overrideMode === 'foggy' : (weatherCode === 45 || weatherCode === 48)
 
     const rainIntensity = getRainIntensity({ overrideMode, weatherCode, precipitation, rainProb })
+    // Giờ vàng: bình minh / hoàng hôn khi trời không mưa, không tuyết
+    const isGoldenHour = (isSunrise || isSunset) && !isRaining && !isStormy && !isSnowing
+    
     // 6. Micro-beads đọng tĩnh trên kính (Condensation Beads)
     const staticDroplets = useMemo(() => {
         return Array.from({ length: 32 }).map((_, i) => ({
@@ -223,6 +226,11 @@ export default function WeatherBackground({ current, hourly }) {
                 : /* ⭐ TRỜI QUANG: NẮNG SỚM DỊU MÁT (#2f9bff -> #bfe6ff) ⭐ */
                   'bg-gradient-to-b from-[#2f9bff] via-[#6cbcfd] to-[#bfe6ff]'
             }`}/>
+
+            
+            {/* ── 1b. CẢNH BÌNH MINH / HOÀNG HÔN ── */}
+            {isGoldenHour && <GoldenHourSky phase={isSunrise ? 'sunrise' : 'sunset'} />}
+
             {/* ── 2. VẦNG HÀO QUANG NẮNG SỚM DỊU DÀNG (#ffd966) ── */}
             {!isRaining && !isNight && !isSunrise && !isSunset && !isStormy && !isCloudy && (
                 <div
@@ -275,7 +283,7 @@ export default function WeatherBackground({ current, hourly }) {
             )}
 
             {/* ── 3. HÀO QUANG HOÀNG HÔN / BÌNH MINH (XUYÊN QUA MÀN MƯA) ── */}
-            {(isSunrise || isSunset) && (
+            {(isSunrise || isSunset) && !isGoldenHour && (
                 <div 
                     className={`absolute -bottom-20 left-1/2 -translate-x-1/2 w-[120vw] h-96 rounded-full pointer-events-none blur-3xl transition-all duration-1000 ${
                         isRaining ? 'opacity-35' : 'opacity-50'
@@ -423,7 +431,7 @@ export default function WeatherBackground({ current, hourly }) {
             )}
 
             {/* ── 10. MÂY TRỜI QUANG CHÂN THẬT (BAY QUA BAY LẠI BỒNG BỀNH) ── */}
-            {!isRaining && !isStormy && !isFoggy && (
+            {!isRaining && !isStormy && !isFoggy && !isGoldenHour && (
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                     {/* Tầng 1: Mây lớn bên trái đón nắng sớm */}
                     <PhotorealisticCloud
@@ -483,7 +491,7 @@ export default function WeatherBackground({ current, hourly }) {
             )}
 
             {/* ── 13. NIGHT STARS ── */}
-            {isNight && !isRaining && !isSnowing && (
+            {isNight && !isRaining && !isSnowing && !isGoldenHour && (
                 <div className="absolute inset-0">
                     <div className="absolute top-10 right-12 w-48 h-48 rounded-full bg-sky-200/10 blur-2xl pointer-events-none" />
                     {stars.map(star => (
