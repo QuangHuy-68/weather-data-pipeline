@@ -272,6 +272,16 @@ function SceneMenu({ overrideMode, setOverrideMode, overrideTime, setOverrideTim
     )
 }
 
+// Nền card hero cho các chế độ chữ trắng: tối, gần như đục, chỉ ánh màu thời tiết ở góc trên trái
+const HERO_SURFACE = {
+    rainy:  "from-blue-600/45 via-[#0c1a33]/90 to-[#08111f]/95 border-blue-300/25",
+    stormy: "from-violet-600/45 via-[#140f2b]/90 to-[#0a0818]/95 border-violet-300/25",
+    hot:    "from-orange-500/40 via-[#1f1410]/90 to-[#0f0a08]/95 border-orange-300/25",
+    foggy:  "from-slate-400/35 via-[#141c2b]/90 to-[#0b111c]/95 border-slate-300/25",
+    cloudy: "from-zinc-400/30 via-[#151b26]/90 to-[#0b0f17]/95 border-zinc-300/25",
+    snowy:  "from-sky-400/40 via-[#0e1a30]/90 to-[#081020]/95 border-sky-300/25",
+}
+
 /* ─────────────────────────────────────────────────────────────
  * Trang chính
  * ───────────────────────────────────────────────────────────── */
@@ -408,11 +418,15 @@ export default function Home() {
             ? `Rain is likely soon in ${place}. Bring laundry in before midday.`
             : `Mostly dry in ${place} today, with a high near ${todayMax}°C.`
 
-    // Card hero sáng (trời quang) → chữ màu ink; các chế độ khác → chữ sáng
+    // Card hero: trời quang → card sáng + chữ ink; chế độ khác → nền tối đậm + chữ trắng
+    // (không phụ thuộc theme sáng/tối nên luôn đủ tương phản)
     const heroLight = weatherMode === "clear"
-    const heroText = heroLight ? "text-ink" : "text-fg"
-    const heroMuted = heroLight ? "text-ink/65" : "text-fg-muted"
-    const heroChip = heroLight ? "bg-white/60 border-white/80 text-ink" : "bg-white/10 border-white/10 text-fg"
+    const heroSurface = heroLight
+        ? `${p("gradient")} ${p("border")} ${p("glow")}`
+        : `${HERO_SURFACE[weatherMode] ?? HERO_SURFACE.cloudy} shadow-black/50`
+    const heroText = heroLight ? "text-ink" : "text-white"
+    const heroMuted = heroLight ? "text-ink/70" : "text-white/75"
+    const heroChip = heroLight ? "bg-white/60 border-white/80 text-ink" : "bg-white/15 border-white/25 text-white"
 
     return (
         <main className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-32 pt-[max(env(safe-area-inset-top),16px)] sm:px-6 lg:px-8">
@@ -501,7 +515,7 @@ export default function Home() {
                             {/* ── Hero ── */}
                             <section
                                 aria-label="Current conditions"
-                                className={`relative overflow-hidden rounded-hero border bg-linear-to-br p-5 shadow-xl backdrop-blur-xl sm:p-7 ${p("gradient")} ${p("border")} ${p("glow")}`}
+                                className={`relative overflow-hidden rounded-hero border bg-linear-to-br p-5 shadow-xl backdrop-blur-xl sm:p-7 ${heroSurface}`}
                             >
                                 {heroLight && (
                                     <div
@@ -530,7 +544,7 @@ export default function Home() {
                                 </div>
 
                                 <div className="relative mt-4 flex items-start">
-                                    <span className={`text-[88px] font-extralight leading-[0.85] tracking-[-0.045em] tabular-nums sm:text-[112px] ${heroText}`}>
+                                    <span className={`text-[88px] font-light leading-[0.85] tracking-[-0.045em] tabular-nums sm:text-[112px] ${heroText}`}>
                                         {Math.round(current.temperature)}
                                     </span>
                                     <span className="mt-2 text-2xl font-light text-(--accent) sm:text-3xl">°C</span>

@@ -5,10 +5,8 @@ import { computeWeatherTheme, WEATHER_PALETTES } from '../hooks/useWeatherTheme'
 const ThemeContext = createContext()
 
 export function ThemeProvider({ children }) {
-    // 1. Manual Dark / Light toggle preference
-    const [theme, setTheme] = useState(() => {
-        return localStorage.getItem('skypulse_theme') || 'dark'
-    })
+    // 1. App hiện chỉ có giao diện tối → bỏ qua giá trị 'light' cũ còn lưu trong trình duyệt
+    const [theme, setTheme] = useState('dark')
 
     // 2. Weather data stream (populated from Home.jsx)
     const [weatherSource, setWeatherSource] = useState({ current: null, hourly: [] })
