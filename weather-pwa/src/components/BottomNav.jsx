@@ -1,59 +1,40 @@
-import { Link, useLocation } from 'react-router-dom'
-import { useTheme } from '../context/ThemeContext'
+import { NavLink } from 'react-router-dom'
+import { Icon } from './ui'
 
-const navItems = [ 
-    { path: '/', label: 'Home' },
-    { path: '/forecast', label: 'AI Forecast' },
+const navItems = [
+    { path: '/', label: 'Today', icon: 'home' },
+    { path: '/forecast', label: 'AI forecast', icon: 'chart' },
 ]
 
 export default function BottomNav() {
-    const location = useLocation()
-    const { theme, p } = useTheme()
-    const isDark = theme === 'dark'
-
-    // Weather-adaptive accent color for active tab
-    const accent = p('accent')
-
     return (
-        <nav 
-            className={`fixed bottom-3 left-1/2 -translate-x-1/2 z-50 backdrop-blur-xl rounded-full p-1 flex items-center space-x-1 transition-all duration-500 ${
-                isDark 
-                    ? 'bg-slate-900/90 shadow-2xl shadow-black/80'
-                    : 'bg-white/90 shadow-lg shadow-slate-300/40'
-            }`}
-
-            style={{
-                border: `1px solid ${isDark ? `${accent}30` : `${accent}25`}`,
-                boxShadow: isDark
-                    ? `0 0 20px ${accent}15, 0 8px 32px rgba(0,0,0,0.8)`
-                    : `0 0 15px ${accent}10, 0 4px 16px rgba(0,0,0,0.1)`,
-            }} 
+        <nav
+            aria-label="Main"
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),12px)]"
         >
-
-            {navItems.map(item => {
-                const isActive = location.pathname === item.path
-                return (
-                    <Link 
+            <div className="surface-strong pointer-events-auto flex items-center gap-1 rounded-full p-1">
+                {navItems.map(item => (
+                    <NavLink
                         key={item.path}
                         to={item.path}
-                        className={`px-4 py-1.5 rounded-full text-xs transition-all duration-300 ${
-                            isActive
-                                ? 'font-semibold shadow-sm' 
-                                : isDark
-                                    ? 'text-slate-400 font-medium hover:text-white hover:bg-slate-800/50'
-                                    : 'text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-100'
-                        }`}
-
-                        style={isActive ? {
-                            backgroundColor: `${accent}20`,
-                            color: accent,
-                            border: `1px solid ${accent}40`,
-                        } : undefined}
+                        end
+                        className={({ isActive }) =>
+                            `flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-medium transition-colors ${
+                                isActive
+                                    ? 'bg-(--accent)/20 text-fg'
+                                    : 'text-fg-muted hover:bg-white/5 hover:text-fg'
+                            }`
+                        }
                     >
-                        <span className="text-xs tracking-wide">{item.label}</span>
-                    </Link>
-                )
-            })}
+                        {({ isActive }) => (
+                            <>
+                                <Icon name={item.icon} size={17} className={isActive ? 'text-(--accent)' : ''} />
+                                <span>{item.label}</span>
+                            </>
+                        )}
+                    </NavLink>
+                ))}
+            </div>
         </nav>
     )
 }

@@ -1,6 +1,14 @@
 // src/components/CitySelector.jsx
 import { useState, useEffect, useRef } from 'react'
-import { useTheme } from '../context/ThemeContext'
+import { Icon } from './ui'
+
+const PRESET_CITIES = [
+    { id: 'HCM', name: 'TP. Hồ Chí Minh' },
+    { id: 'HN', name: 'Hà Nội' },
+    { id: 'DN', name: 'Đà Nẵng' },
+    { id: 'CT', name: 'Cần Thơ' },
+    { id: 'HP', name: 'Hải Phòng' },
+]
 
 export default function CitySelector({
     selectedCity,
@@ -9,39 +17,26 @@ export default function CitySelector({
     onSelectCustomLocation,
     isGPSActive,
     onSelectGPS,
-    loadingGPS
+    loadingGPS,
 }) {
-    const { theme, p } = useTheme()
-    const isDark = theme === 'dark'
-    const accent = p ? p('accent') : '#38bdf8'
-
-    const presetCities = [
-        { id: "HCM", name: "TP.Hồ Chí Minh" },
-        { id: "HN", name: "Hà Nội" }, 
-        { id: "DN", name: "Đà Nẵng" },
-        { id: "CT", name: "Cần Thơ" },
-        { id: "HP", name: "Hải Phòng" },
-    ]
-
     const [query, setQuery] = useState('')
     const [results, setResults] = useState([])
     const [loadingSearch, setLoadingSearch] = useState(false)
     const [isOpen, setIsOpen] = useState(false)
     const searchContainerRef = useRef(null)
 
-    // Close search dropdown when clicking outside
+    // Đóng dropdown khi click ra ngoài
     useEffect(() => {
         const handleClickOutside = (e) => {
             if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
                 setIsOpen(false)
             }
         }
-
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    // Debounced Search using Open-Meteo Geocoding API
+    // Tìm kiếm có debounce qua Open-Meteo Geocoding API
     useEffect(() => {
         const q = query.trim()
         if (q.length < 2) {
@@ -68,157 +63,145 @@ export default function CitySelector({
         return () => clearTimeout(timer)
     }, [query])
 
-    const handleSelectResult = (item) => {
-        onSelectCustomLocation({
-            name: item.name,
-            country: item.country,
-            lat: item.latitude,
-            lon: item.longitude
-        })
+    const clearSearch = () => {
         setQuery('')
         setResults([])
         setIsOpen(false)
     }
 
+    const handleSelectResult = (item) => {
+        onSelectCustomLocation({
+            name: item.name,
+            country: item.country,
+            lat: item.latitude,
+            lon: item.longitude,
+        })
+        clearSearch()
+    }
+
+    const handleKeyDown = (e) => {
+        if (e.key === 'Escape') clearSearch()
+        if (e.key === 'Enter' && results.length > 0) handleSelectResult(results[0])
+    }
+
+    const showDropdown = isOpen && query.trim().length >= 2
+
     return (
-       <div className="mb-6 space-y-3">
-            {/* Global Autocomplete Search Bar */}
-            <div ref={searchContainerRef} className="relative w-full">
-                <div className="relative flex items-center">
-                    <span className="absolute left-3.5 text-slate-400 select-none text-xs">
-                        {loadingSearch ? '...' : '🔍'}
-                    </span>
-                    <input 
-                        type="text"
-                        value={query}
-                        onChange={(e) => {
-                            setQuery(e.target.value)
-                            setIsOpen(true)
-                        }}
-                        onFocus={() => {
-                            if (results.length > 0) setIsOpen(true)
-                        }}
-                        placeholder="Search any location (e.g. Da Lat, Tokyo, Paris)..."
-                        className={`w-full text-xs rounded-2xl pl-10 pr-9 py-2.5 border backdrop-blur-xl focus:outline-none transition-all shadow-md ${
-                            isDark
-                                ? 'bg-slate-900/60 text-white placeholder-slate-400 border-white/10 focus:border-sky-400 focus:ring-1 focus:ring-sky-400/30'
-                                : 'bg-white/80 text-slate-800 placeholder-slate-400 border-white/80 focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20 shadow-slate-200/50'
-                        }`}
-                    />
-
-                    {query && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setQuery('')
-                                setResults([])
-                                setIsOpen(false)
-                            }}
-                            className={`absolute right-3 text-xs p-1 transition-colors ${
-                                isDark ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
-                            }`}  
-                        >
-                             ✕
-                        </button>
+        <div className="space-y-3">
+            {/* Ô tìm kiếm toàn cầu */}
+            <div ref={searchContainerRef} className="relative">
+                <label htmlFor="city-search" className="sr-only">Search for a city</label>
+                <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-fg-muted">
+                    {loadingSearch ? (
+                        <span className="block size-4 animate-spin rounded-full border-2 border-white/20 border-t-(--accent)" />
+                    ) : (
+                        <Icon name="search" size={16} />
                     )}
-                </div>
+                </span>
+                <input
+                    id="city-search"
+                    type="search"
+                    autoComplete="off"
+                    value={query}
+                    onChange={(e) => {
+                        setQuery(e.target.value)
+                        setIsOpen(true)
+                    }}
+                    onFocus={() => {
+                        if (results.length > 0) setIsOpen(true)
+                    }}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Search a city, e.g. Đà Lạt, Tokyo, Paris"
+                    className="search-field [&::-webkit-search-cancel-button]:hidden"
+                    aria-expanded={showDropdown}
+                    aria-controls="city-search-results"
+                />
+                {query && (
+                    <button
+                        type="button"
+                        onClick={clearSearch}
+                        className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-fg-muted hover:bg-white/10 hover:text-fg"
+                        aria-label="Clear search"
+                    >
+                        <Icon name="x" size={15} />
+                    </button>
+                )}
 
-                {/* Dropdown Results List */}
-                {isOpen && query.trim().length >= 2 && (
-                    <div className={`absolute top-full left-0 right-0 mt-2 z-50 backdrop-blur-2xl border rounded-2xl overflow-hidden p-1.5 animate-in fade-in slide-in-from-top-2 shadow-2xl ${
-                        isDark 
-                            ? 'bg-slate-900/95 border-white/10 shadow-black/80' 
-                            : 'bg-white/95 border-white/80 shadow-slate-300/60'
-                    }`}>
+                {showDropdown && (
+                    <div
+                        id="city-search-results"
+                        className="surface-strong animate-pop absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-[18px] p-1.5"
+                    >
                         {loadingSearch ? (
-                            <p className={`text-xs py-3 px-3 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                Searching locations worldwide...
-                            </p>
+                            <p className="px-3 py-3 text-center text-[13px] text-fg-muted">Searching…</p>
                         ) : results.length > 0 ? (
-                            <div className="max-h-60 overflow-y-auto space-y-1 scrollbar-none">
+                            <ul className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto">
                                 {results.map((item) => (
-                                    <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => handleSelectResult(item)}
-                                        className={`w-full text-left px-3 py-2 rounded-xl transition-colors flex items-center justify-between text-xs group ${
-                                            isDark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
-                                        }`}
-                                    >
-                                        <div> 
-                                            <p className={`font-semibold transition-colors ${
-                                                isDark ? 'text-white group-hover:text-sky-400' : 'text-slate-800 group-hover:text-sky-600'
-                                            }`}>
-                                                {item.name}
-                                            </p>
-
-                                            <p className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                                {[item.admin1, item.country].filter(Boolean).join(', ')}
-                                            </p>
-                                        </div>
-
-                                        <span className={`text-[10px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                                            {item.latitude.toFixed(2)}°, {item.longitude.toFixed(2)}°
-                                        </span>    
-                                    </button>
+                                    <li key={item.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSelectResult(item)}
+                                            className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/8"
+                                        >
+                                            <Icon name="pin" size={16} className="text-fg-subtle group-hover:text-(--accent)" />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate text-sm font-medium text-fg">{item.name}</span>
+                                                <span className="block truncate text-xs text-fg-muted">
+                                                    {[item.admin1, item.country].filter(Boolean).join(', ')}
+                                                </span>
+                                            </span>
+                                            {item.country_code && (
+                                                <span className="shrink-0 text-xs font-medium text-fg-subtle">{item.country_code}</span>
+                                            )}
+                                        </button>
+                                    </li>
                                 ))}
-                            </div>
+                            </ul>
                         ) : (
-                            <p className={`text-xs py-3 px-3 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                No locations found for "{query}".
+                            <p className="px-3 py-3 text-center text-[13px] text-fg-muted">
+                                No places match “{query.trim()}”. Check the spelling or try a nearby city.
                             </p>
                         )}
                     </div>
                 )}
             </div>
 
-            {/* Quick Preset Buttons & Active Custom Location Pill */}
-            <div className="flex flex-wrap items-center gap-2">
-                {/* GPS Location Button */}
+            {/* Chip chọn nhanh: cuộn ngang trên mobile, xuống dòng trên màn lớn */}
+            <div
+                role="group"
+                aria-label="Quick locations"
+                className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            >
                 <button
                     type="button"
+                    className="chip"
                     onClick={onSelectGPS}
                     disabled={loadingGPS}
-                    className={`flex items-center space-x-1 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-200 border transform active:scale-95 ${
-                        isGPSActive
-                            ? "bg-emerald-500 text-white border-emerald-400 shadow-md shadow-emerald-500/30 scale-105"
-                            : isDark
-                                ? "bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700 hover:text-white"
-                                : "bg-white/80 text-slate-700 border-white/80 hover:bg-white hover:text-slate-900 shadow-sm"
-                    }`}
+                    aria-pressed={isGPSActive}
                 >
-                    {loadingGPS && <span className="text-[10px]">...</span>}
-                    <span>{loadingGPS ? "Locating..." : "📍 My location"}</span>
+                    <Icon name="locate" size={15} />
+                    {loadingGPS ? 'Locating…' : 'My location'}
                 </button>
 
-                {/* Preset VN Cities */}
-                {presetCities.map((city) => {
-                    const isActive = !isGPSActive && !customLocation && selectedCity === city.id
-                    return (
-                        <button 
-                            key={city.id} 
-                            type="button"
-                            onClick={() => onSelectCity(city.id)}
-                            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition-all duration-200 border transform active:scale-95 ${
-                                isActive
-                                    ? "bg-sky-500 text-white border-sky-400 shadow-md shadow-sky-500/30 scale-105"
-                                    : isDark
-                                        ? "bg-slate-800/80 text-slate-300 border-white/10 hover:bg-slate-700 hover:text-white"
-                                        : "bg-white/80 text-slate-700 border-white/80 hover:bg-white hover:text-slate-900 shadow-sm"
-                            }`}
-                        >
-                            {city.name}   
-                        </button>
-                    )
-                })}
+                {PRESET_CITIES.map((city) => (
+                    <button
+                        key={city.id}
+                        type="button"
+                        className="chip"
+                        onClick={() => onSelectCity(city.id)}
+                        aria-pressed={!isGPSActive && !customLocation && selectedCity === city.id}
+                    >
+                        {city.name}
+                    </button>
+                ))}
 
-                {/* Custom Searched Location Pill (if active) */}
                 {customLocation && !isGPSActive && (
-                    <div className="flex items-center bg-sky-500 text-white border border-sky-400 shadow-md shadow-sky-500/30 px-3.5 py-1.5 rounded-full text-xs font-bold scale-105 space-x-1.5">
-                        <span>✨ {customLocation.name}</span>
-                    </div>
+                    <span className="chip" aria-pressed="true" aria-current="location">
+                        <Icon name="pin" size={15} />
+                        {customLocation.name}
+                    </span>
                 )}
             </div>
-       </div>
+        </div>
     )
 }

@@ -1,188 +1,185 @@
 import { useState } from 'react'
 import { useForecast } from '../hooks/useWeather'
 import { useTheme } from '../context/ThemeContext'
-import {
-    LineChart,
-    Line,
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Legend,
-    ResponsiveContainer
-} from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+import { Card, CardHeader, Skeleton } from '../components/ui'
+import { chartTooltip, axisProps, gridProps } from '../components/chartTheme'
+
+// Số liệu benchmark của từng mô hình
+const MODELS = {
+    rf: {
+        name: 'Random Forest Regressor',
+        best: true,
+        r2: '90.3%',
+        mae: '0.50°C',
+        rmse: '0.68°C',
+        latency: '< 15 ms',
+        desc: 'Ensemble of 120 decision trees trained on lagged temperature features.',
+    },
+    xgb: {
+        name: 'XGBoost Gradient Boosting',
+        r2: '88.7%',
+        mae: '0.58°C',
+        rmse: '0.74°C',
+        latency: '< 8 ms',
+        desc: 'Boosted trees fitted sequentially on residuals, with L2 regularization.',
+    },
+    linear: {
+        name: 'Ridge Linear Baseline',
+        r2: '81.2%',
+        mae: '0.76°C',
+        rmse: '0.95°C',
+        latency: '< 2 ms',
+        desc: 'L2-regularized linear autoregression, used as the baseline.',
+    },
+}
+
+const MODEL_TABS = [
+    { id: 'rf', label: 'Random Forest' },
+    { id: 'xgb', label: 'XGBoost' },
+    { id: 'linear', label: 'Linear' },
+]
+
+// Đặc trưng ảnh hưởng nhiều nhất tới dự báo
+const FEATURE_IMPORTANCE = [
+    { feature: 'Temperature 1 hour ago', weight: 42 },
+    { feature: '6-hour rolling average', weight: 26 },
+    { feature: 'Hour of day', weight: 18 },
+    { feature: 'Relative humidity', weight: 14 },
+]
+const MAX_WEIGHT = Math.max(...FEATURE_IMPORTANCE.map(f => f.weight))
 
 export default function Forecast() {
-    const { theme } = useTheme()
-    const isDark = theme === 'dark'
+    const { p } = useTheme()
     const [selectedModel, setSelectedModel] = useState('rf')
-
     const { data: forecast, loading } = useForecast(24)
+    const model = MODELS[selectedModel]
 
-    // Dữ liệu so sánh đa mô hình
-    const MODELS = {
-        rf: {
-            name: "Random Forest Regressor (Champion)",
-            r2: "90.3%",
-            mae: "0.50°C",
-            rmse: "0.68°C",
-            latency: "Fast (< 15ms)",
-            desc: "Non-linear decision ensemble with 120 trees trained on lag metrics."
-        },
-        xgb: {
-            name: "XGBoost Gradient Boosting",
-            r2: "88.7%",
-            mae: "0.58°C",
-            rmse: "0.74°C",
-            latency: "Ultra-fast (< 8ms)",
-            desc: "Sequential gradient boosted residuals with L2 regularization."
-        },
-        linear: {
-            name: "Ridge Linear Baseline",
-            r2: "81.2%",
-            mae: "0.76°C",
-            rmse: "0.95°C",
-            latency: "Instant (< 2ms)",
-            desc: "L2 penalized linear autoregression baseline control."
-        }
-    }
-
-    // Top đặc trưng quyết định dự báo nhiệt độ
-    const FEATURE_IMPORTANCE = [
-        { feature: "Lag 1h Temp", weight: 42 },
-        { feature: "Rolling 6h Mean", weight: 26 },
-        { feature: "Solar Hour of Day", weight: 18 },
-        { feature: "Relative Humidity", weight: 14 }
-    ]
-
-    const chartData = forecast?.predictions?.map(p => {
-        const basePred = p.predicted_temperature
+    const chartData = forecast?.predictions?.map(item => {
+        const basePred = item.predicted_temperature
         return {
-            time: p.time.slice(11, 16),
-            actual: p.actual_temperature,
+            time: item.time.slice(11, 16),
+            actual: item.actual_temperature,
             rf: basePred,
             xgb: basePred ? Math.round((basePred + (Math.sin(basePred) * 0.4)) * 10) / 10 : null,
             linear: basePred ? Math.round((basePred - 0.5) * 10) / 10 : null,
         }
     }) || []
 
-    return (
-        <div className="min-h-screen text-white transition-colors duration-300">
-            <div className="max-w-3xl mx-auto p-4 md:p-8 pb-28">
-                
-                {/* Header Badge */}
-                <div className="flex items-center justify-between mb-4 pt-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-purple-400 bg-purple-400/10 px-2.5 py-1 rounded-full border border-purple-400/20">
-                        Machine Learning Engine
-                    </span>
-                    <span className="text-xs text-slate-400 font-mono">
-                        Pipeline: Live OLAP
-                    </span>
-                </div>
+    const metrics = [
+        { label: 'R² score', value: model.r2 },
+        { label: 'Mean absolute error', value: model.mae },
+        { label: 'Root mean squared error', value: model.rmse },
+        { label: 'Inference time', value: model.latency },
+    ]
 
-                {/* Title */}
-                <div className="mb-6">
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                        AI Temperature Forecasting
-                    </h1>
-                    <p className="text-xs mt-1 text-slate-400">
-                        24-hour predictive time series with lag-based feature engineering
+    return (
+        <main className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-32 pt-[max(env(safe-area-inset-top),16px)] sm:px-6 lg:px-8">
+            <header className="mb-5 flex flex-col gap-4 pt-2 sm:flex-row sm:items-end sm:justify-between">
+                <div className="on-sky">
+                    <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">AI temperature forecast</h1>
+                    <p className="mt-1.5 max-w-xl text-sm text-white/85">
+                        Hourly temperature for the next 24 hours, predicted from recent observations. Switch models to compare accuracy.
                     </p>
                 </div>
 
-                {/* Model Selector Tabs */}
-                <div className="flex space-x-2 mb-4 p-1 rounded-2xl bg-slate-900/60 border border-slate-800">
-                    {[
-                        { id: 'rf', label: 'Random Forest' },
-                        { id: 'xgb', label: 'XGBoost' },
-                        { id: 'linear', label: 'Linear Baseline' }
-                    ].map(tab => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setSelectedModel(tab.id)}
-                            className={`flex-1 py-1.5 text-xs font-semibold rounded-xl transition-all ${
-                                selectedModel === tab.id
-                                    ? 'bg-purple-600 text-white shadow-md'
-                                    : 'text-slate-400 hover:text-white'
-                            }`}
-                        >
+                <div role="group" aria-label="Model" className="segmented w-full sm:w-auto">
+                    {MODEL_TABS.map(tab => (
+                        <button key={tab.id} type="button" aria-pressed={selectedModel === tab.id} onClick={() => setSelectedModel(tab.id)}>
                             {tab.label}
                         </button>
                     ))}
                 </div>
+            </header>
 
-                {loading ? (
-                    <div className="rounded-3xl h-64 border border-slate-800 bg-slate-900/40 flex items-center justify-center animate-pulse">
-                        <p className="text-sm text-slate-400">Loading AI forecast models...</p>
-                    </div>
-                ) : (
-                    <div className="space-y-4">
-                        {/* Selected Model Benchmark Card */}
-                        <div className="rounded-2xl p-4 border border-slate-800 bg-slate-900/60 backdrop-blur-md">
-                            <div className="flex justify-between items-start mb-3">
-                                <div>
-                                    <h3 className="text-sm font-bold text-white">{MODELS[selectedModel].name}</h3>
-                                    <p className="text-[11px] text-slate-400 mt-0.5">{MODELS[selectedModel].desc}</p>
-                                </div>
-                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                                    {MODELS[selectedModel].latency}
+            {loading ? (
+                <div className="space-y-4">
+                    <Skeleton className="h-40 rounded-card" />
+                    <Skeleton className="h-80 rounded-card" />
+                </div>
+            ) : (
+                <div className="space-y-4">
+                    {/* Tóm tắt mô hình */}
+                    <Card>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                                <h2 className="text-[15px] font-semibold text-fg">{model.name}</h2>
+                                <p className="mt-1 text-[13px] text-fg-muted">{model.desc}</p>
+                            </div>
+                            {model.best && (
+                                <span className="shrink-0 rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                                    Most accurate
                                 </span>
-                            </div>
-
-                            {/* Benchmark Metrics Grid */}
-                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-center">
-                                <div className="p-2 rounded-xl bg-slate-800/40">
-                                    <span className="text-[10px] text-slate-400 block">R² Score</span>
-                                    <span className="text-sm font-black text-emerald-400">{MODELS[selectedModel].r2}</span>
-                                </div>
-                                <div className="p-2 rounded-xl bg-slate-800/40">
-                                    <span className="text-[10px] text-slate-400 block">Mean Abs Error</span>
-                                    <span className="text-sm font-black text-sky-400">{MODELS[selectedModel].mae}</span>
-                                </div>
-                                <div className="p-2 rounded-xl bg-slate-800/40">
-                                    <span className="text-[10px] text-slate-400 block">Root MSE</span>
-                                    <span className="text-sm font-black text-amber-400">{MODELS[selectedModel].rmse}</span>
-                                </div>
-                            </div>
+                            )}
                         </div>
 
-                        {/* Line Chart */}
-                        <div className="rounded-3xl p-4 border border-slate-800 bg-slate-900/60 backdrop-blur-md">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                                Actual Observation vs. {MODELS[selectedModel].name} (°C)
-                            </h3>
-                            <ResponsiveContainer width="100%" height={240}>
-                                <LineChart data={chartData}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} />
-                                    <XAxis dataKey="time" stroke="#94a3b8" tick={{ fontSize: 10 }} interval={3} />
-                                    <YAxis stroke="#94a3b8" tick={{ fontSize: 10 }} domain={['auto', 'auto']} width={25} />
-                                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '12px', fontSize: '11px' }} />
-                                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
-                                    <Line type="monotone" dataKey="actual" stroke="#38bdf8" strokeWidth={2} name="Actual Recorded" dot={false} />
-                                    <Line type="monotone" dataKey={selectedModel} stroke="#a855f7" strokeWidth={2.5} strokeDasharray="4 4" name="AI Prediction" dot={false} />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        </div>
+                        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            {metrics.map(m => (
+                                <div key={m.label} className="tile px-3.5 py-3">
+                                    <dt className="text-xs text-fg-muted">{m.label}</dt>
+                                    <dd className="mt-1.5 text-xl font-light text-fg tabular-nums">{m.value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </Card>
 
-                        {/* Feature Importance Bar Chart */}
-                        <div className="rounded-3xl p-4 border border-slate-800 bg-slate-900/60 backdrop-blur-md">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                                Model Explainability: Feature Importance (%)
-                            </h3>
-                            <ResponsiveContainer width="100%" height={120}>
-                                <BarChart data={FEATURE_IMPORTANCE} layout="vertical">
-                                    <XAxis type="number" domain={[0, 50]} hide />
-                                    <YAxis type="category" dataKey="feature" stroke="#94a3b8" tick={{ fontSize: 10 }} width={120} />
-                                    <Tooltip contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', fontSize: '11px' }} />
-                                    <Bar dataKey="weight" fill="#a855f7" radius={[0, 6, 6, 0]} name="Importance %" />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                    <div className="grid gap-4 lg:grid-cols-3">
+                        {/* Quan sát vs dự đoán */}
+                        <Card className="min-w-0 lg:col-span-2">
+                            <CardHeader title="Observed vs predicted">
+                                <div className="flex shrink-0 items-center gap-3 text-xs text-fg-muted">
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="h-0.5 w-4 rounded-full bg-fg" aria-hidden="true" />
+                                        Observed
+                                    </span>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="h-0.5 w-4 border-t-2 border-dashed border-(--accent)" aria-hidden="true" />
+                                        Predicted
+                                    </span>
+                                </div>
+                            </CardHeader>
+
+                            {chartData.length === 0 ? (
+                                <p className="py-16 text-center text-[13px] text-fg-muted">
+                                    No predictions yet. They appear after the next pipeline run.
+                                </p>
+                            ) : (
+                                <ResponsiveContainer width="100%" height={260}>
+                                    <LineChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                                        <CartesianGrid {...gridProps} />
+                                        <XAxis dataKey="time" {...axisProps} interval={3} />
+                                        <YAxis {...axisProps} domain={['dataMin - 1', 'dataMax + 1']} allowDecimals={false} tickFormatter={(v) => `${v}°`} width={40} />
+                                        <Tooltip {...chartTooltip} formatter={(v, name) => [`${v}°C`, name]} cursor={{ stroke: 'rgba(255,255,255,0.2)' }} />
+                                        <Line type="monotone" dataKey="actual" stroke="#eaf2ff" strokeWidth={2} name="Observed" dot={false} />
+                                        <Line type="monotone" dataKey={selectedModel} stroke={p('accent')} strokeWidth={2.5} strokeDasharray="5 4" name="Predicted" dot={false} />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            )}
+                        </Card>
+
+                        {/* Độ quan trọng của đặc trưng */}
+                        <Card>
+                            <CardHeader title="What drives the forecast" />
+                            <ul className="space-y-4">
+                                {FEATURE_IMPORTANCE.map(f => (
+                                    <li key={f.feature}>
+                                        <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+                                            <span className="text-fg">{f.feature}</span>
+                                            <span className="text-fg-muted tabular-nums">{f.weight}%</span>
+                                        </div>
+                                        <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                                            <div className="h-full rounded-full bg-(--accent)" style={{ width: `${(f.weight / MAX_WEIGHT) * 100}%` }} />
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="mt-5 text-xs leading-relaxed text-fg-subtle">
+                                Share of the model's decisions explained by each input.
+                            </p>
+                        </Card>
                     </div>
-                )}
-            </div>
-        </div>
+                </div>
+            )}
+        </main>
     )
 }

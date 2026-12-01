@@ -68,6 +68,7 @@ export function ThemeProvider({ children }) {
             overrideTime,
             setOverrideTime,
             setWeatherData,
+            weatherSource,
             p
         }}>
             {children}
