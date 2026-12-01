@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import GlassCondensation from './GlassCondensation'
 import RainCanvas from './RainCanvas' 
+import GoldenHourSky from './GoldenHourSky'
 
 function PhotorealisticCloud({ style, scale = 1, opacity = 0.88, animClass = "animate-cloud-drift-1"}) { 
     return (
