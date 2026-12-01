@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import GlassCondensation from './GlassCondensation'
+import RainCanvas from './RainCanvas' 
 
 function PhotorealisticCloud({ style, scale = 1, opacity = 0.88, animClass = "animate-cloud-drift-1"}) { 
     return (
@@ -86,6 +87,19 @@ function PhotorealisticCloud({ style, scale = 1, opacity = 0.88, animClass = "an
         </div>
     )
 }
+
+// Cường độ mưa 0–1 từ dữ liệu thật: mã WMO, lượng mưa (mm/h) và xác suất mưa
+const RAIN_BY_CODE = { 51: 0.15, 53: 0.2, 55: 0.25, 56: 0.2, 57: 0.3, 61: 0.35, 63: 0.6, 65: 0.85, 66: 0.4, 67: 0.75, 80: 0.4, 81: 0.65, 82: 0.9 }
+
+function getRainIntensity({ overrideMode, weatherCode, precipitation, rainProb }) {
+    if (overrideMode === 'stormy' || weatherCode >= 95) return 1
+    if (overrideMode === 'rainy') return 0.65
+    const byCode = RAIN_BY_CODE[weatherCode] ?? 0
+    const byAmount = precipitation >= 7.6 ? 0.9 : precipitation >= 2.5 ? 0.65 : precipitation > 0 ? 0.3 + precipitation * 0.14 : 0
+    const byChance = rainProb >= 40 ? 0.2 + (rainProb - 40) / 200 : 0
+    return Math.min(1, Math.max(byCode, byAmount, byChance, 0.2))
+}
+
 export default function WeatherBackground({ current, hourly }) {
     const { theme, overrideMode, overrideTime } = useTheme()
     const isDark = theme === 'dark'
@@ -114,57 +128,7 @@ export default function WeatherBackground({ current, hourly }) {
     const isCloudy = overrideMode ? (overrideMode === 'cloudy' || isRaining) : ((weatherCode >= 2 && weatherCode <= 3) || isRaining)
     const isFoggy = overrideMode ? overrideMode === 'foggy' : (weatherCode === 45 || weatherCode === 48)
 
-    // Góc mưa nghiêng theo vận tốc gió thực tế (6° đến 24°)
-    const rainSlant = Math.min(24, Math.max(6, Math.round(windSpeed * 0.75)))
-    // Keep the horizontal travel proportional to the visible wind angle.  The
-    // CSS animation reads these variables so every rain layer shares one wind.
-    const rainDrift = Math.round(18 + rainSlant * 2.25)
-
-    // 2. Far Rain Layer (Mưa xa mờ ảo)
-    const farRain = useMemo(() => {
-        return Array.from({ length: 45 }).map((_, i) => ({
-            id: i,
-            left: `${Math.random() * 105}%`,
-            delay: `${Math.random() * 2}s`,
-            duration: `${0.8 + Math.random() * 0.4}s`,
-            height: `${24 + Math.random() * 16}px`,
-        }))
-    }, [])
-
-    // 3. Midground Rain Layer
-    const midRain = useMemo(() => {
-        return Array.from({ length: 55 }).map((_, i) => ({
-            id: i,
-            left: `${Math.random() * 105}%`,
-            delay: `${Math.random() * 1.6}s`,
-            duration: `${0.55 + Math.random() * 0.3}s`,
-            height: `${45 + Math.random() * 25}px`,
-        }))
-    }, [])
-
-    // 4. Near Rain Layer (Mưa gần vệt sáng rõ nét)
-    const nearRain = useMemo(() => {
-        return Array.from({ length: 28 }).map((_, i) => ({
-            id: i,
-            left: `${Math.random() * 105}%`,
-            delay: `${Math.random() * 1.2}s`,
-            duration: `${0.35 + Math.random() * 0.2}s`,
-            height: `${80 + Math.random() * 45}px`,
-        }))
-    }, [])
-
-    // 5. Rain Splashes (Giọt nước tóe bắn ở mặt đất)
-    const splashRings = useMemo(() => {
-        return Array.from({ length: 16 }).map((_, i) => ({
-            id: i,
-            left: `${5 + Math.random() * 90}%`,
-            bottom: `${4 + Math.random() * 18}px`,
-            size: `${12 + Math.random() * 16}px`,
-            delay: `${Math.random() * 2}s`,
-            duration: `${0.6 + Math.random() * 0.5}s`,
-        }))
-    }, [])
-
+    const rainIntensity = getRainIntensity({ overrideMode, weatherCode, precipitation, rainProb })
     // 6. Micro-beads đọng tĩnh trên kính (Condensation Beads)
     const staticDroplets = useMemo(() => {
         return Array.from({ length: 32 }).map((_, i) => ({
@@ -354,91 +318,14 @@ export default function WeatherBackground({ current, hourly }) {
             <div className="absolute inset-0 bg-radial from-transparent via-transparent to-black/40 pointer-events-none" />
 
             {/* ── 7. HỆ THỐNG MƯA & GIỌT NƯỚC BÁM KÍNH ĐA TẦNG ── */}
-            {isRaining && (
+                       {isRaining && (
                 <>
+                    {/* Màn mưa canvas: chiều sâu, gió giật, nước bắn, chớp dông */}
+                    <RainCanvas intensity={rainIntensity} windSpeed={windSpeed} storm={isStormy} night={isNight} />
                     {/* Canvas ngưng tụ hơi nước & giọt lệ 3D như ảnh chụp */}
                     <GlassCondensation isDark={isDark} />
                     <div className="absolute inset-0 overflow-hidden pointer-events-none">
-                        
-                        {/* Tầng 1: Mưa xa (Far Rain) */}
-                        {farRain.map(drop => (
-                            <div
-                                key={`far-${drop.id}`}
-                                style={{
-                                    position: 'absolute',
-                                    left: drop.left,
-                                    top: '-60px',
-                                    width: '1px',
-                                    height: drop.height,
-                                    '--rain-slant': `${rainSlant - 2}deg`,
-                                    '--rain-drift': `${Math.round(rainDrift * 0.68)}px`,
-                                    background: 'linear-gradient(to bottom, rgba(148, 163, 184, 0), rgba(148, 163, 184, 0.4))',
-                                    filter: 'blur(0.8px)',
-                                    animation: `realisticRainFar ${drop.duration} linear infinite`,
-                                    animationDelay: drop.delay,
-                                }}
-                            />
-                        ))}
-
-                        {/* Tầng 2: Mưa trung (Mid Rain) */}
-                        {midRain.map(drop => (
-                            <div
-                                key={`mid-${drop.id}`}
-                                style={{
-                                    position: 'absolute',
-                                    left: drop.left,
-                                    top: '-80px',
-                                    width: '1.5px',
-                                    height: drop.height,
-                                    borderRadius: '9999px',
-                                    '--rain-slant': `${rainSlant}deg`,
-                                    '--rain-drift': `${rainDrift}px`,
-                                    background: 'linear-gradient(to bottom, rgba(203, 213, 225, 0.05), rgba(148, 163, 184, 0.65))',
-                                    animation: `realisticRainMid ${drop.duration} linear infinite`,
-                                    animationDelay: drop.delay,
-                                }}
-                            />
-                        ))}
-
-                        {/* Tầng 3: Mưa gần sắc nét (Near Rain) */}
-                        {nearRain.map(drop => (
-                            <div
-                                key={`near-${drop.id}`}
-                                style={{
-                                    position: 'absolute',
-                                    left: drop.left,
-                                    top: '-120px',
-                                    width: '2px',
-                                    height: drop.height,
-                                    borderRadius: '9999px',
-                                    '--rain-slant': `${rainSlant + 2}deg`,
-                                    '--rain-drift': `${Math.round(rainDrift * 1.28)}px`,
-                                    background: 'linear-gradient(to bottom, rgba(226, 232, 240, 0.1), rgba(100, 116, 139, 0.75))',
-                                    filter: 'drop-shadow(0 0 2px rgba(255, 255, 255, 0.35))',
-                                    boxShadow: '0 0 3px rgba(100, 116, 139, 0.4), inset 0 0 1px rgba(255, 255, 255, 0.6)',
-                                    animation: `realisticRainNear ${drop.duration} linear infinite`,
-                                    animationDelay: drop.delay,
-                                }}
-                            />
-                        ))}
-
-                        {/* Tầng 4: Vòng nước tóe bắn (Rain Splashes khi chạm đáy) */}
-                        {splashRings.map(splash => (
-                            <div
-                                key={`splash-${splash.id}`}
-                                style={{
-                                    position: 'absolute',
-                                    left: splash.left,
-                                    bottom: splash.bottom,
-                                    width: splash.size,
-                                    height: splash.size,
-                                    borderRadius: '50%',
-                                    border: '1.5px solid rgba(148, 163, 184, 0.55)',
-                                    animation: `rainSplashRing ${splash.duration} ease-out infinite`,
-                                    animationDelay: splash.delay,
-                                }}
-                            />
-                        ))}
+        
 
                         {/* Tầng 5: Lớp sương hơi ẩm ngưng tụ viền kính (Glass Condensation Haze) */}
                         <div 
@@ -510,17 +397,6 @@ export default function WeatherBackground({ current, hourly }) {
                 </>
             )}
 
-            {/* ── 8. LIGHTNING FLASH ── */}
-            {isStormy && (
-                <div 
-                    className="absolute inset-0 animate-lightning-flash pointer-events-none z-10"
-                    style={{
-                        background: isDark
-                            ? 'radial-gradient(ellipse at 40% 20%, rgba(167, 139, 250, 0.6) 0%, rgba(255, 255, 255, 0.15) 40%, transparent 75%)'
-                            : 'radial-gradient(ellipse at 40% 20%, rgba(139, 92, 246, 0.3) 0%, rgba(255, 255, 255, 0.4) 40%, transparent 75%)',
-                    }}
-                />
-            )}
 
             {/* ── 9. SNOWFALL ── */}
             {isSnowing && (
